@@ -1,0 +1,76 @@
+pkSay - third-party software
+============================
+
+pkSay's own source code is released under the MIT License (see LICENSE).
+A standalone build (dist\pksay, made by build.bat) also ships the components below.
+Each one is covered by its own licence, linked here.
+
+
+Whisper large-v3 model (not bundled)
+------------------------------------
+Downloaded once on first run from https://huggingface.co/Systran/faster-whisper-large-v3
+(a CTranslate2 conversion of OpenAI Whisper). License: MIT.
+https://github.com/openai/whisper
+
+
+faster-whisper and CTranslate2
+------------------------------
+License: MIT
+https://github.com/SYSTRAN/faster-whisper
+https://github.com/OpenNMT/CTranslate2
+faster-whisper includes the Silero VAD model (MIT): https://github.com/snakers4/silero-vad
+
+
+ONNX Runtime
+------------
+License: MIT
+https://github.com/microsoft/onnxruntime
+
+
+NVIDIA CUDA libraries (cuBLAS, cuDNN, NVRTC)
+--------------------------------------------
+Redistributed under the NVIDIA CUDA Toolkit EULA and the NVIDIA cuDNN license, which allow
+the runtime DLLs to be shipped with an application.
+https://docs.nvidia.com/cuda/eula/
+https://docs.nvidia.com/deeplearning/cudnn/latest/reference/eula.html
+
+
+sounddevice and PortAudio
+-------------------------
+License: MIT
+https://github.com/spatialaudio/python-sounddevice
+https://www.portaudio.com/license.html
+
+
+keyboard
+--------
+License: MIT
+https://github.com/boppreh/keyboard
+
+
+pystray
+-------
+License: GNU Lesser General Public License v3
+https://github.com/moses-palmer/pystray
+pystray is a separate Python package in _internal and can be replaced with a compatible
+version you build or modify yourself.
+
+
+Pillow and NumPy
+----------------
+Pillow: MIT-CMU (HPND) license, https://github.com/python-pillow/Pillow
+NumPy: BSD 3-Clause, https://github.com/numpy/numpy
+
+
+Python
+------
+Version: 3.12
+License: Python Software Foundation License
+https://www.python.org/downloads/source/
+
+
+PyInstaller bootloader
+----------------------
+The pksay.exe launcher is built with PyInstaller. Its bootloader is GPL v2 with an
+exception that allows it to be distributed with programs under any licence.
+https://github.com/pyinstaller/pyinstaller

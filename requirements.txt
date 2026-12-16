@@ -1,0 +1,9 @@
+faster-whisper>=1.2
+sounddevice>=0.5
+numpy>=1.26
+keyboard>=0.13.5
+pystray>=0.19
+pillow>=10
+# GPU (NVIDIA): CUDA 12 cuBLAS and cuDNN 9 for CTranslate2. Without them pkSay runs on the CPU.
+nvidia-cublas-cu12
+nvidia-cudnn-cu12==9.*

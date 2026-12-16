@@ -1,0 +1,21 @@
+{
+  "model": "large-v3",
+  "device": "cuda",
+  "compute_type": "float16",
+
+  "hotkey_english": "ctrl+alt+space",
+  "hotkey_thai_to_english": "ctrl+alt+t",
+  "mode": "hold",
+
+  "vocabulary": "pkSay, Maya, pkrig4, pkrig3, ngSkinTools, joint, skin weights, rig, rigging, fkIk, blendshape, Python, GitHub, Claude.",
+
+  "replacements": {
+    "pk say": "pkSay",
+    "pk rig": "pkrig",
+    "ng skin tools": "ngSkinTools"
+  },
+
+  "add_trailing_space": true,
+  "sounds": true,
+  "show_status_window": true
+}
