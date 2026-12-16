@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets"
 SOURCE = ASSETS / "pksay_source.png"
+TRAY_SOURCE = ASSETS / "pksay_tray_source.png"  # optional: dedicated tray artwork
 PAD = 0.03
 
 SIZE = 1024  # drawn at 1024 px in a 64-unit box, then scaled down
@@ -164,8 +165,14 @@ def main():
     ASSETS.mkdir(exist_ok=True)
     art = square_art()
     art.resize((512, 512), Image.LANCZOS).save(ASSETS / "pksay.png")
-    # Tray icon: just the microphone, so it reads at 16-24 px.
-    tray = microphone_only(art) if SOURCE.exists() else art
+    # Tray icon: just the microphone, so it reads at 16-24 px. A dedicated tray artwork wins;
+    # otherwise the microphone is cut out of the main artwork.
+    if TRAY_SOURCE.exists():
+        tray = _square(Image.open(TRAY_SOURCE).convert("RGBA"))
+    elif SOURCE.exists():
+        tray = microphone_only(art)
+    else:
+        tray = art
     tray.resize((256, 256), Image.LANCZOS).save(ASSETS / "pksay_tray.png")
     sizes = (16, 20, 24, 32, 40, 48, 64, 128, 256)
     images = [art.resize((s, s), Image.LANCZOS) for s in sizes]
