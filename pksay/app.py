@@ -11,6 +11,8 @@ import pystray
 from PIL import Image, ImageDraw
 
 from pksay import autostart, config
+from pksay.hotkeys import GlobalHotkeys, key_name
+from pksay.hotkeys import parse as parse_hotkey
 from pksay.overlay import Overlay
 from pksay.recorder import SAMPLE_RATE, Recorder, list_microphones
 from pksay.typer import type_text
@@ -83,10 +85,10 @@ class App:
         self.transcriber = None
         self.state = "loading"
         self.thai = False
-        self.hotkeys = []
         self.key_hook = None
+        self.hotkeys = None  # GlobalHotkeys
+        self.trigger_keys = None  # keys of the combo being held (hold mode)
         self.latched = False  # True = listening until the hotkey is pressed again
-        self.trigger = None
         self.released = threading.Event()
         self.last_text = ""
         self.last_text_time = 0.0
@@ -142,19 +144,31 @@ class App:
 
     # ---- hotkeys -------------------------------------------------------------------------
 
+    # Hotkeys go through Win32 RegisterHotKey (pksay.hotkeys): Windows consumes only the full
+    # combo. keyboard.add_hotkey(..., suppress=True) used to hold Ctrl/Alt back from every app
+    # until the next key, which broke Alt+drag in Maya. The keyboard hook below blocks nothing;
+    # it only watches for the combo being let go in hold mode.
+
     def _register_hotkeys(self):
-        # keyboard.unhook_all_hotkeys() is broken in keyboard 0.13.5, so remove ours one by one.
-        for handle in self.hotkeys:
-            keyboard.remove_hotkey(handle)
+        if self.hotkeys is not None:
+            self.hotkeys.stop()
+        bindings = [
+            (self.cfg["hotkey_english"], (self.cfg["hotkey_english"], False)),
+            (self.cfg["hotkey_thai_to_english"], (self.cfg["hotkey_thai_to_english"], True)),
+        ]
+        self.hotkeys = GlobalHotkeys(bindings, lambda payload: self._on_hotkey(*payload))
+        for error in self.hotkeys.errors:
+            log.error("Hotkey not registered: %s", error)
+            self._notify(error)
+            self._beep(300, 200)
         if self.key_hook is None:
             self.key_hook = keyboard.hook(self._on_key_event)
-        self.hotkeys = [
-            keyboard.add_hotkey(combo, self._on_hotkey, args=(combo, thai), suppress=True)
-            for combo, thai in (
-                (self.cfg["hotkey_english"], False),
-                (self.cfg["hotkey_thai_to_english"], True),
-            )
-        ]
+
+    def _on_key_event(self, event):
+        if event.event_type != keyboard.KEY_UP or not self.trigger_keys:
+            return
+        if key_name(event.name) in self.trigger_keys:
+            self.released.set()
 
     def _on_hotkey(self, combo, thai):
         try:
@@ -173,7 +187,8 @@ class App:
                 self._start_recording(thai)
                 if not self.latched:
                     self.released.clear()
-                    self.trigger = combo.split("+")[-1].strip().lower()
+                    # Hold: stop when any key of the combo is let go.
+                    self.trigger_keys = parse_hotkey(combo)[2]
                     threading.Thread(target=self._wait_release, daemon=True).start()
             elif self.state == "recording" and self.latched:
                 # Second tap: stop. (Key auto-repeat while holding never gets here.)
@@ -187,18 +202,18 @@ class App:
         self._set_state("recording")
         self._beep(880)
 
-    def _on_key_event(self, event):
-        # Sees every key event, including the ones the hotkey suppresses, so the release of
-        # the trigger key is never missed.
-        if event.event_type == keyboard.KEY_UP and (event.name or "").lower() == self.trigger:
-            self.released.set()
-
     def _wait_release(self):
         start = time.time()
-        if not self.released.wait(timeout=MAX_SECONDS):
-            log.info("Stopped after %d s: key release not seen", MAX_SECONDS)
+        mods = [k for k in self.trigger_keys if k in MODIFIERS]
+        while not self.released.wait(timeout=0.05):
+            # Backup for a release the hook didn't report (or one before the hook was armed).
+            if mods and not all(_key_down(m) for m in mods):
+                break
+            if time.time() - start > MAX_SECONDS:
+                log.info("Stopped after %d s: key release not seen", MAX_SECONDS)
+                break
         held = time.time() - start
-        self.trigger = None
+        self.trigger_keys = None
         with self.lock:
             if held < TAP_SECONDS and self.state == "recording":
                 # A quick tap instead of a hold: keep listening until the hotkey is tapped again.
@@ -303,9 +318,12 @@ class App:
         log.info("Config reloaded")
 
     def quit(self, *_):
-        for handle in self.hotkeys:
-            keyboard.remove_hotkey(handle)
-        self.hotkeys = []
+        if self.hotkeys is not None:
+            self.hotkeys.stop()
+            self.hotkeys = None
+        if self.key_hook is not None:
+            keyboard.unhook(self.key_hook)
+            self.key_hook = None
         self.icon.stop()
         if self.overlay is not None:
             self.overlay.quitting = True  # the window closes itself on its own thread
