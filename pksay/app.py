@@ -5,12 +5,14 @@ import sys
 import threading
 import time
 import winsound
+from collections import deque
 
 import keyboard
 import pystray
 from PIL import Image, ImageDraw
 
 from pksay import autostart, config
+from pksay.clipboard import copy_text
 from pksay.hotkeys import GlobalHotkeys, key_name
 from pksay.hotkeys import parse as parse_hotkey
 from pksay.overlay import Overlay
@@ -34,6 +36,7 @@ TOOLTIPS = {
 MIN_SECONDS = 0.3
 MAX_SECONDS = 120
 SILENT_PEAK = 0.002  # a muted mic gives ~0.0002; quiet speech is well above 0.01
+KEEP_MESSAGES = 10  # how many the Copy button lists
 TAP_SECONDS = 0.5  # released sooner than this = a tap: listen until the next tap
 
 # Virtual-key codes of the modifiers, read from Windows itself: keyboard.is_pressed() can
@@ -90,6 +93,7 @@ class App:
         self.trigger_keys = None  # keys of the combo being held (hold mode)
         self.latched = False  # True = listening until the hotkey is pressed again
         self.released = threading.Event()
+        self.messages = deque(maxlen=KEEP_MESSAGES)  # what was dictated, oldest first
         self.last_text = ""
         self.last_text_time = 0.0
         self.notice = ""
@@ -249,6 +253,7 @@ class App:
             if not text:
                 self._notify("no words heard, try again")
                 return
+            self.messages.append(text)  # before typing, so it is kept whatever happens
             # Wait for the user to let go of Ctrl/Alt so typed letters aren't read as shortcuts.
             deadline = time.time() + 3
             while any(_key_down(m) for m in MODIFIERS) and time.time() < deadline:
@@ -266,6 +271,32 @@ class App:
                 self._set_state("idle")
 
     # ---- menu ----------------------------------------------------------------------------
+
+    # The status window's menu calls these on the Tk thread. A Windows call that handles window
+    # messages there lets Tk's timer run in the middle of it, and Python aborts the whole app
+    # ("Open config" did). So they run on their own thread.
+
+    def _in_background(self, action):
+        def run():
+            try:
+                action()
+            except Exception:
+                log.exception("Menu action failed")
+                self._beep(300, 200)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def copy_message(self, text):
+        self._in_background(lambda: self._copy_message(text))
+
+    def _copy_message(self, text):
+        try:
+            copy_text(text)
+            self._notify("copied: press Ctrl+V to paste")
+        except OSError:
+            log.exception("Could not copy to the clipboard")
+            self._notify("copy failed: clipboard is in use")
+            self._beep(300, 200)
 
     def microphones(self):
         """Input device names, re-scanned so newly plugged-in mics show up."""
@@ -293,7 +324,7 @@ class App:
         return [item("Windows default", None)] + [item(n, n) for n in self.microphones()]
 
     def open_config(self, *_):
-        os.startfile(config.CONFIG_PATH)
+        self._in_background(lambda: os.startfile(config.CONFIG_PATH))
 
     def reload_config(self, *_):
         try:

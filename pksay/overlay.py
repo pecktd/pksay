@@ -11,6 +11,7 @@ from pksay.recorder import list_microphones
 BG = "#1e1e1e"
 FG = "#f0f0f0"
 DIM = "#9a9a9a"
+BUTTON = "#3a3a3a"
 WARN = "#e6961e"
 DOT = {"loading": "#808080", "idle": "#2ea043", "recording": "#dc3232", "busy": "#e6961e"}
 WIDTH = 280
@@ -66,6 +67,11 @@ class Overlay:
         tk.Label(top, text="pkSay", bg=BG, fg=FG, font=("Segoe UI Semibold", 10)).pack(
             side="left", padx=(px(6), 0)
         )
+        # Packed before the status text, so a long status can't push it out of the window.
+        self.copy_button = tk.Label(
+            top, text="Copy ▾", bg=BUTTON, fg=FG, font=("Segoe UI", 9), padx=px(6), cursor="hand2"
+        )
+        self.copy_button.pack(side="right")
         self.status = tk.Label(top, text="", bg=BG, fg=FG, font=("Segoe UI", 10))
         self.status.pack(side="left", padx=(px(6), 0))
 
@@ -90,11 +96,18 @@ class Overlay:
         self.menu.add_separator()
         self.menu.add_command(label="Quit pkSay", command=app.quit)
 
+        self.copy_menu = tk.Menu(root, tearoff=False)
+
         for widget in (root, top, *top.winfo_children(), self.detail, self.meter):
             widget.bind("<ButtonPress-1>", self._drag_start)
             widget.bind("<B1-Motion>", self._drag_move)
             widget.bind("<ButtonRelease-1>", self._drag_end)
             widget.bind("<Button-3>", self._show_menu)
+
+        # The button opens its list instead of dragging the window.
+        self.copy_button.bind("<ButtonPress-1>", self._show_copy_menu)
+        self.copy_button.bind("<B1-Motion>", lambda _event: "break")
+        self.copy_button.bind("<ButtonRelease-1>", lambda _event: "break")
 
         root.update_idletasks()
         height = root.winfo_reqheight()
@@ -141,6 +154,19 @@ class Overlay:
         self._fill_mic_menu()
         self.menu.tk_popup(event.x_root, event.y_root)
 
+    def _show_copy_menu(self, _event):
+        """The last messages, newest first: click one to copy it."""
+        self.copy_menu.delete(0, "end")
+        for text in reversed(self.app.messages):
+            self.copy_menu.add_command(
+                label=_shorten(text, 70), command=lambda t=text: self.app.copy_message(t)
+            )
+        if not self.app.messages:
+            self.copy_menu.add_command(label="No messages yet", state="disabled")
+        button = self.copy_button
+        self.copy_menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
+        return "break"  # or the window's own drag binding runs too
+
     def _fill_mic_menu(self):
         self.mic_menu.delete(0, "end")
         current = self.app.recorder.microphone or ""
@@ -184,7 +210,7 @@ class Overlay:
         if state == "loading":
             status, detail = "loading model...", "first start takes a few seconds"
         elif state == "recording":
-            status = "listening  (Thai → English)" if app.thai else "listening"
+            status = "listening  (Thai→EN)" if app.thai else "listening"
             detail = (
                 "tap the hotkey again when you finish"
                 if app.latched

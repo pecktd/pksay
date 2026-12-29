@@ -17,6 +17,9 @@ has focus. Everything runs locally: once the model has downloaded, nothing leave
 - **Hold** the hotkey while you talk and let go: the text is typed about a second later.
 - **Tap** the hotkey to keep listening, and tap it again when you finish.
 
+If the text went to the wrong window (another app came to the front, say), click **Copy** in the
+status window: it lists your last 10 messages, and clicking one copies it to the clipboard.
+
 A small status window shows **ready** (green), **listening** (red, with a mic level bar),
 **typing** (orange), and the last text it typed. It never takes focus, so it doesn't get in the
 way of your typing. It warns you when the mic is silent (muted?) or no words were heard. Drag it
